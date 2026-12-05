@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OculoCardia AI — 眼底影像心血管風險評估（Demo）</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2d; --panel2:#1d2638; --line:#2a3550;
+    --text:#e6ebf5; --muted:#8a96b0; --accent:#4fb3ff; --ok:#3ccf91; --mid:#f2b43c; --high:#ff5a5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{display:flex;align-items:center;gap:16px;padding:12px 22px;border-bottom:1px solid var(--line);background:#121827}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.3px}
+  .logo i{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#ffd27a 0 18%,#e0693a 19% 60%,#7a1f1f 61%);box-shadow:0 0 0 2px #2b3a5a}
+  .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:2px 8px;border-radius:20px}
+  header .sp{flex:1}
+  header .user{color:var(--muted);font-size:12px}
+  .demo{background:#3a2a10;color:#f2b43c;border-color:#5a4318}
+  .app{display:grid;grid-template-columns:250px 1fr 380px;gap:14px;padding:14px;height:calc(100vh - 53px);min-height:720px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto}
+  h3{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+  .search{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:10px}
+  .pt{padding:10px;border-radius:9px;cursor:pointer;border:1px solid transparent;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+  .pt:hover{background:var(--panel2)}
+  .pt.active{background:#1f2d48;border-color:#335186}
+  .pt b{display:block;font-size:13px}
+  .pt small{color:var(--muted);font-size:11px}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .center{display:flex;flex-direction:column;gap:14px;overflow:auto}
+  .steps{display:flex;gap:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+  .step{flex:1;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;position:relative}
+  .step .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-size:12px;font-weight:700}
+  .step.done{color:var(--text)} .step.done .n{background:var(--ok);border-color:var(--ok);color:#0b1a12}
+  .step.run .n{border-color:var(--accent);color:var(--accent);animation:pulse 1s infinite}
+  .step:not(:last-child)::after{content:"";flex:1;height:1.5px;background:var(--line);margin:0 10px}
+  .step.done:not(:last-child)::after{background:var(--ok)}
+  @keyframes pulse{50%{box-shadow:0 0 0 5px rgba(79,179,255,.2)}}
+  .info{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .kv{background:var(--panel2);border-radius:8px;padding:8px 10px}
+  .kv span{display:block;color:var(--muted);font-size:11px}
+  .kv b{font-size:14px}
+  .eyes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .eye{background:#06080d;border-radius:10px;padding:10px;border:1px solid var(--line)}
+  .eye .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:var(--muted)}
+  .eye canvas{width:100%;aspect-ratio:1;display:block;border-radius:8px}
+  .q{font-size:11px;padding:2px 8px;border-radius:12px;background:#123326;color:var(--ok)}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:8px 14px;font-size:13px}
+  button.primary{background:linear-gradient(135deg,#2f8cff,#4fb3ff);border:none;color:#04101f;font-weight:700}
+  button.on{border-color:var(--accent);color:var(--accent)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .prog{flex:1;height:6px;background:var(--panel2);border-radius:6px;overflow:hidden;min-width:120px}
+  .prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+  .status{font-size:12px;color:var(--muted)}
+  /* right */
+  .risk{text-align:center;padding:6px 0 4px}
+  .gauge{width:100%;max-width:300px}
+  .level{font-size:30px;font-weight:800;margin-top:-6px}
+  .sub{color:var(--muted);font-size:12px}
+  .bars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
+  .bars div{padding:8px 4px;border-radius:8px;background:var(--panel2);text-align:center;font-size:12px;color:var(--muted);border:1px solid transparent}
+  .bars div.sel{color:var(--text);font-weight:700}
+  .card{background:var(--panel2);border-radius:10px;padding:12px;margin-bottom:10px}
+  .card h4{margin:0 0 6px;font-size:13px}
+  .card p,.card li{color:#c3cbe0;font-size:12.5px;line-height:1.6;margin:0}
+  .card ul{padding-left:18px;margin:0}
+  .metric{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .metric:last-child{border:none}
+  .metric span{color:var(--muted)}
+  .placeholder{color:var(--muted);text-align:center;padding:60px 10px;font-size:13px;line-height:1.8}
+  footer{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i></i>OculoCardia AI</div>
+  <span class="tag">Retinal CVD Risk · v2.1.0</span>
+  <span class="tag demo">DEMO · 非臨床使用</span>
+  <div class="sp"></div>
+  <span class="user">操作人員：詹博羽 ｜ 公司：星創公司</span>
+</header>
+
+<div class="app">
+  <!-- Patient list -->
+  <aside class="panel">
+    <h3>受檢者清單</h3>
+    <input class="search" placeholder="搜尋病歷號 / 姓名">
+    <div id="list"></div>
+  </aside>
+
+  <!-- Center -->
+  <main class="center">
+    <div class="steps" id="steps">
+      <div class="step" data-i="0"><span class="n">1</span>影像上傳</div>
+      <div class="step" data-i="1"><span class="n">2</span>品質檢查</div>
+      <div class="step" data-i="2"><span class="n">3</span>AI 分析</div>
+      <div class="step" data-i="3"><span class="n">4</span>產生報告</div>
+    </div>
+
+    <div class="panel" style="overflow:visible">
+      <h3>受檢者資訊</h3>
+      <div class="info" id="info"></div>
+    </div>
+
+    <div class="panel" style="overflow:visible">
+      <div class="toolbar" style="margin-bottom:12px">
+        <button class="primary" id="run">▶ 執行 AI 分析</button>
+        <button id="heat" disabled>顯示 AI 關注熱圖</button>
+        <div class="prog"><i id="bar"></i></div>
+        <span class="status" id="status">待分析</span>
+      </div>
+      <div class="eyes">
+        <div class="eye"><div class="top">OD 右眼 · 45° 眼底彩照<span class="q" id="q1">品質 —</span></div><canvas id="od" width="512" height="512"></canvas></div>
+        <div class="eye"><div class="top">OS 左眼 · 45° 眼底彩照<span class="q" id="q2">品質 —</span></div><canvas id="os" width="512" height="512"></canvas></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Report -->
+  <section class="panel" id="report">
+    <h3>AI 風險報告</h3>
+    <div class="placeholder" id="ph">尚未分析<br>請確認雙眼影像後點擊「執行 AI 分析」</div>
+    <div id="result" style="display:none">
+      <div class="risk">
+        <svg class="gauge" viewBox="0 0 200 115">
+          <path d="M20 100 A80 80 0 0 1 73 25" stroke="#3ccf91" stroke-width="14" fill="none"/>
+          <path d="M77 23.5 A80 80 0 0 1 123 23.5" stroke="#f2b43c" stroke-width="14" fill="none"/>
+          <path d="M127 25 A80 80 0 0 1 180 100" stroke="#ff5a5f" stroke-width="14" fill="none"/>
+          <line id="needle" x1="100" y1="100" x2="100" y2="34" stroke="#e6ebf5" stroke-width="3" stroke-linecap="round" style="transform-origin:100px 100px;transition:transform 1s cubic-bezier(.2,1.4,.4,1)"/>
+          <circle cx="100" cy="100" r="6" fill="#e6ebf5"/>
+          <text x="100" y="80" text-anchor="middle" fill="#e6ebf5" font-size="20" font-weight="800" id="score">0</text>
+        </svg>
+        <div class="level" id="level">—</div>
+        <div class="sub">Retinal CVD Score（0–100）</div>
+      </div>
+      <div class="bars" id="bars">
+        <div>低風險<br>0–39</div><div>中風險<br>40–69</div><div>高風險<br>70–100</div>
+      </div>
+      <div class="card">
+        <h4>量化指標</h4>
+        <div class="metric"><span>預測 CAC 分級（對應心臟 CT）</span><b id="cac">—</b></div>
+        <div class="metric"><span>10 年 CVD 事件估計風險</span><b id="ten">—</b></div>
+        <div class="metric"><span>同年齡層百分位</span><b id="pct">—</b></div>
+        <div class="metric"><span>雙眼一致性（OD / OS）</span><b id="lr">—</b></div>
+        <div class="metric"><span>分析耗時</span><b id="t">—</b></div>
+      </div>
+      <div class="card"><h4>判讀說明</h4><p id="comment"></p></div>
+      <div class="card"><h4>建議事項</h4><ul id="rec"></ul></div>
+      <div class="toolbar"><button>⬇ 匯出 PDF</button><button>傳送至 HIS / PACS</button></div>
+      <footer>本畫面為教學用模擬介面，數據為虛構，不代表任何真實產品之輸出，不得作為診斷依據。AI 結果需由醫師綜合臨床資料判讀。</footer>
+    </div>
+  </section>
+</div>
+
+<script>
+const patients=[
+  {id:"P-240913",name:"陳 O 明",age:60,sex:"男",bmi:27.4,bp:"148/92",dm:"是",smoke:"曾吸菸",score:82,seed:3},
+  {id:"P-240917",name:"林 O 華",age:52,sex:"女",bmi:23.1,bp:"128/80",dm:"否",smoke:"否",score:47,seed:7},
+  {id:"P-240921",name:"王 O 傑",age:38,sex:"男",bmi:22.0,bp:"118/76",dm:"否",smoke:"否",score:18,seed:11},
+  {id:"P-240925",name:"張 O 芬",age:67,sex:"女",bmi:29.8,bp:"156/88",dm:"是",smoke:"否",score:74,seed:5},
+];
+const lv=s=>s>=70?{t:"高風險",c:"var(--high)",i:2}:s>=40?{t:"中風險",c:"var(--mid)",i:1}:{t:"低風險",c:"var(--ok)",i:0};
+let cur=0,heatOn=false,analyzed={};
+
+// ---------- procedural fundus ----------
+function rng(seed){let s=seed*9301+49297;return()=>((s=(s*9301+49297)%233280)/233280);}
+function drawFundus(cv,seed,mirror,score,heat){
+  const g=cv.getContext("2d"),W=cv.width,R=W/2-6,cx=W/2,cy=W/2,r=rng(seed+(mirror?50:0));
+  g.clearRect(0,0,W,W);g.save();
+  g.beginPath();g.arc(cx,cy,R,0,Math.PI*2);g.clip();
+  let bg=g.createRadialGradient(cx,cy,10,cx,cy,R);
+  bg.addColorStop(0,"#e0702e");bg.addColorStop(.6,"#c2451f");bg.addColorStop(.92,"#7a2412");bg.addColorStop(1,"#2a0a05");
+  g.fillStyle=bg;g.fillRect(0,0,W,W);
+  const dx=mirror?cx-R*.42:cx+R*.42, dy=cy-R*.04; // optic disc
+  // macula
+  let mc=g.createRadialGradient(mirror?cx+R*.12:cx-R*.12,cy+R*.03,2,mirror?cx+R*.12:cx-R*.12,cy+R*.03,R*.28);
+  mc.addColorStop(0,"rgba(70,15,5,.75)");mc.addColorStop(1,"rgba(70,15,5,0)");g.fillStyle=mc;g.fillRect(0,0,W,W);
+  // vessels
+  const narrow=1-score/260; // higher risk -> narrower arterioles
+  function vessel(x,y,ang,len,w,col,depth){
+    g.strokeStyle=col;g.lineCap="round";
+    let px=x,py=y;
+    for(let i=0;i<len;i+=6){
+      ang+=(r()-.5)*0.18; const nx=px+Math.cos(ang)*6, ny=py+Math.sin(ang)*6;
+      g.lineWidth=Math.max(.6,w*(1-i/len*.7));g.beginPath();g.moveTo(px,py);g.lineTo(nx,ny);g.stroke();
+      px=nx;py=ny;
+      if(depth<3&&r()<.035){vessel(px,py,ang+(r()<.5?-1:1)*(.4+r()*.6),len*(.35+r()*.3),w*.65,col,depth+1);}
+    }
+  }
+  const dir=mirror?0:Math.PI;
+  [[-1.1],[1.1],[-.55],[.6]].forEach(([a],k)=>{
+    const base=dir+a*(mirror?1:-1);
+    vessel(dx,dy,base+(k<2?0:.15),R*1.25,7,"rgba(110,20,15,.95)",0);           // vein
+    vessel(dx,dy,base-.12,R*1.15,5.2*narrow,"rgba(200,60,35,.95)",0);          // artery
+  });
+  // disc
+  let dc=g.createRadialGradient(dx,dy,2,dx,dy,R*.13);
+  dc.addColorStop(0,"#fff6d0");dc.addColorStop(.45,"#f6cf7a");dc.addColorStop(1,"rgba(230,140,60,0)");
+  g.fillStyle=dc;g.beginPath();g.arc(dx,dy,R*.13,0,7);g.fill();
+  // heatmap
+  if(heat){
+    g.globalCompositeOperation="screen";
+    const spots=[[dx,dy,.22],[cx,cy-R*.35,.18],[cx,cy+R*.38,.2],[mirror?cx+R*.1:cx-R*.1,cy,.14]];
+    const hr=rng(seed+99);
+    for(let k=0;k<5;k++)spots.push([cx+(hr()-.5)*R*1.2,cy+(hr()-.5)*R*1.2,.1+hr()*.1]);
+    spots.forEach(([x,y,s])=>{const rad=R*s*(0.7+score/160);
+      let h=g.createRadialGradient(x,y,0,x,y,rad);
+      h.addColorStop(0,`rgba(255,255,90,${.35+score/250})`);h.addColorStop(.5,"rgba(255,60,40,.35)");h.addColorStop(1,"rgba(40,0,120,0)");
+      g.fillStyle=h;g.fillRect(0,0,W,W);});
+    g.globalCompositeOperation="source-over";
+  }
+  g.restore();
+  g.strokeStyle="#1a2236";g.lineWidth=3;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();
+}
+
+// ---------- UI ----------
+function renderList(){
+  document.getElementById("list").innerHTML=patients.map((p,i)=>{
+    const d=analyzed[p.id]?lv(p.score).c:"#3a4560";
+    return `<div class="pt ${i===cur?"active":""}" onclick="select(${i})"><div><b>${p.name}</b><small>${p.id} · ${p.age} 歲 ${p.sex}</small></div><span class="dot" style="background:${d}"></span></div>`}).join("");
+}
+function setSteps(n,running){document.querySelectorAll(".step").forEach((s,i)=>{s.className="step"+(i<n?" done":"")+(running&&i===n?" run":"")});}
+function select(i){
+  cur=i;const p=patients[i];renderList();
+  document.getElementById("info").innerHTML=[["病歷號",p.id],["年齡 / 性別",p.age+" / "+p.sex],["BMI",p.bmi],["血壓 SBP/DBP",p.bp],["糖尿病",p.dm],["吸菸",p.smoke]]
+    .map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("");
+  const done=analyzed[p.id];
+  heatOn=false;document.getElementById("heat").classList.remove("on");
+  document.getElementById("heat").disabled=!done;
+  draw();
+  ["q1","q2"].forEach(q=>document.getElementById(q).textContent=done?"品質 良好":"品質 —");
+  document.getElementById("bar").style.width=done?"100%":"0";
+  document.getElementById("status").textContent=done?"分析完成":"待分析";
+  setSteps(done?4:1,false);
+  done?showResult(p):(document.getElementById("result").style.display="none",document.getElementById("ph").style.display="block");
+}
+function draw(){const p=patients[cur];drawFundus(od,p.seed,false,p.score,heatOn);drawFundus(os,p.seed,true,p.score,heatOn);}
+function run(){
+  const p=patients[cur],btn=document.getElementById("run"),bar=document.getElementById("bar"),st=document.getElementById("status");
+  btn.disabled=true;let t=0;
+  const msgs=[[0,"上傳影像中…",1],[20,"影像品質檢查（對焦、曝光、視野）…",1],[35,"深度學習模型推論中…",2],[85,"產生報告…",3]];
+  const iv=setInterval(()=>{t+=1.6;bar.style.width=Math.min(t,100)+"%";
+    const m=[...msgs].reverse().find(m=>t>=m[0]);st.textContent=m[1];setSteps(m[2],true);
+    if(t>=35){document.getElementById("q1").textContent="品質 良好";document.getElementById("q2").textContent="品質 良好";}
+    if(t>=100){clearInterval(iv);analyzed[p.id]=true;btn.disabled=false;st.textContent="分析完成";setSteps(4,false);
+      document.getElementById("heat").disabled=false;renderList();showResult(p);}
+  },40);
+}
+function showResult(p){
+  const L=lv(p.score);
+  document.getElementById("ph").style.display="none";document.getElementById("result").style.display="block";
+  const lvEl=document.getElementById("level");lvEl.textContent=L.t;lvEl.style.color=L.c;
+  document.getElementById("score").textContent=p.score;
+  setTimeout(()=>document.getElementById("needle").style.transform=`rotate(${-90+p.score*1.8}deg)`,50);
+  document.querySelectorAll("#bars div").forEach((d,i)=>{d.className=i===L.i?"sel":"";d.style.borderColor=i===L.i?L.c:"transparent";});
+  const cac=p.score>=70?"CAC > 100（中重度鈣化）":p.score>=40?"CAC 1–100（輕度）":"CAC = 0";
+  const ten=p.score>=70?"≈ 20%":p.score>=40?"≈ 8–12%":"< 5%";
+  document.getElementById("cac").textContent=cac;document.getElementById("ten").textContent=ten;
+  document.getElementById("pct").textContent=`第 ${Math.min(99,Math.round(p.score*1.05))} 百分位`;
+  document.getElementById("lr").textContent=`${p.score+2} / ${p.score-2}`;
+  document.getElementById("t").textContent=`${(1.8+p.seed*.07).toFixed(1)} 秒`;
+  const C={
+    2:["AI 於雙眼視網膜血管偵測到動脈管徑變窄、動靜脈比下降及血管迂曲度增加等特徵，整體分數落於高風險區間。","此結果不代表已罹患心血管疾病，但提示可能存在未察覺之動脈粥狀硬化風險。"],
+    1:["視網膜微血管特徵呈輕至中度變化，整體分數落於中風險區間。","建議結合傳統危險因子（血脂、血壓、血糖）綜合評估。"],
+    0:["未偵測到明顯與心血管風險相關之視網膜血管變化。","維持健康生活型態並依常規健檢追蹤即可。"]};
+  const R={2:["轉介心臟內科，安排冠狀動脈鈣化掃描（CACS）或心臟 CT","檢測血脂、HbA1c，積極控制血壓與血糖","建議 6 個月內追蹤眼底影像"],
+           1:["建議至家醫科進行完整心血管危險因子評估","調整生活型態（飲食、運動、戒菸）","建議 12 個月後追蹤"],
+           0:["維持現行生活型態","依常規健檢頻率（1–2 年）追蹤"]};
+  document.getElementById("comment").innerHTML=C[L.i].join("<br>");
+  document.getElementById("rec").innerHTML=R[L.i].map(x=>`<li>${x}</li>`).join("");
+}
+const od=document.getElementById("od"),os=document.getElementById("os");
+document.getElementById("run").onclick=run;
+document.getElementById("heat").onclick=e=>{heatOn=!heatOn;e.target.classList.toggle("on",heatOn);e.target.textContent=heatOn?"隱藏 AI 關注熱圖":"顯示 AI 關注熱圖";draw();};
+analyzed["P-240913"]=true; // first patient pre-analyzed for screenshot
+select(0);
+</script>
+</body>
+</html>
